@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>网盘链接加密/解密</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            backdrop-filter: blur(10px);
+        }
+        h1 { text-align: center; color: #333; margin-bottom: 10px; font-size: 28px; font-weight: 600; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; font-size: 14px; }
+        .tab-container {
+            display: flex;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: #f8f9fa;
+            color: #666;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .tab-btn:hover { opacity: 0.9; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .input-group { margin-bottom: 20px; }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+            transition: all 0.3s;
+            font-family: 'Courier New', monospace;
+        }
+        textarea:focus, input[type="text"]:focus {
+            border-color: #667eea;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        textarea { resize: vertical; min-height: 120px; }
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #666;
+            border: 2px solid #e0e0e0;
+        }
+        .btn-secondary:hover { background: #e9ecef; }
+        .result-box {
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+            word-break: break-all;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+        }
+        .result-box.show { display: block; }
+        .copy-btn { background: #28a745; color: white; margin-top: 10px; }
+        .copy-btn:hover { background: #218838; }
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            display: none;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #999;
+            font-size: 12px;
+        }
+        .footer a { color: #667eea; text-decoration: none; }
+        @media (max-width: 768px) {
+            .container { padding: 20px; }
+            h1 { font-size: 24px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 网盘链接加密/解密</h1>
+        <p class="subtitle">安全分享，保护隐私</p>
+        <div class="tab-container">
+            <button class="tab-btn active" onclick="switchTab('encrypt')">加密</button>
+            <button class="tab-btn" onclick="switchTab('decrypt')">解密</button>
+        </div>
+        <div id="encrypt-panel" class="tab-content active">
+            <div class="input-group">
+                <label>📝 网盘链接</label>
+                <textarea id="encrypt-input" placeholder="例如：https://pan.baidu.com/s/1abc123 提取码: xyz"></textarea>
+            </div>
+            <button class="btn btn-primary" onclick="encryptLink()">🔒 加密链接</button>
+            <div id="encrypt-result" class="result-box"></div>
+            <button id="encrypt-copy" class="btn btn-secondary copy-btn" style="display:none;" onclick="copyEncrypt()">📋 复制加密结果</button>
+        </div>
+        <div id="decrypt-panel" class="tab-content">
+            <div class="input-group">
+                <label>🔓 加密内容</label>
+                <textarea id="decrypt-input" placeholder="粘贴加密后的内容"></textarea>
+            </div>
+            <button class="btn btn-primary" onclick="decryptLink()">🔓 解密链接</button>
+            <div id="decrypt-result" class="result-box"></div>
+            <button id="decrypt-copy" class="btn btn-secondary copy-btn" style="display:none;" onclick="copyDecrypt()">📋 复制解密结果</button>
+        </div>
+        <div class="footer">
+            <p>💡 使用固定密钥加密，安全分享网盘链接</p>
+            <p>Powered by <a href="https://pages.cloudflare.com" target="_blank">Cloudflare Pages</a></p>
+        </div>
+    </div>
+    <div id="toast" class="toast">✅ 复制成功</div>
+    <script>
+        const FIXED_KEY = '123456';
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tab + '-panel').classList.add('active');
+        }
+        function encryptLink() {
+            const input = document.getElementById('encrypt-input').value.trim();
+            if (!input) { showToast('❌ 请输入网盘链接'); return; }
+            try {
+                const encrypted = CryptoJS.AES.encrypt(input, FIXED_KEY).toString();
+                document.getElementById('encrypt-result').innerText = encrypted;
+                document.getElementById('encrypt-result').classList.add('show');
+                document.getElementById('encrypt-copy').style.display = 'block';
+                showToast('✅ 加密成功');
+            } catch (e) { showToast('❌ 加密失败'); }
+        }
+        function decryptLink() {
+            const input = document.getElementById('decrypt-input').value.trim();
+            if (!input) { showToast('❌ 请输入加密内容'); return; }
+            try {
+                const decrypted = CryptoJS.AES.decrypt(input, FIXED_KEY).toString(CryptoJS.enc.Utf8);
+                if (!decrypted) { showToast('❌ 解密失败，请检查内容格式'); return; }
+                document.getElementById('decrypt-result').innerText = decrypted;
+                document.getElementById('decrypt-result').classList.add('show');
+                document.getElementById('decrypt-copy').style.display = 'block';
+                showToast('✅ 解密成功');
+            } catch (e) { showToast('❌ 解密失败'); }
+        }
+        function copyEncrypt() { copyToClipboard(document.getElementById('encrypt-result').innerText); }
+        function copyDecrypt() { copyToClipboard(document.getElementById('decrypt-result').innerText); }
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => showToast('✅ 复制成功')).catch(() => {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('✅ 复制成功');
+            });
+        }
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2000);
+        }
+    </script>
+</body>
+</html>
